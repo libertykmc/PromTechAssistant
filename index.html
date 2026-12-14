@@ -1,0 +1,36 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ПромТех · Смена</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f4f4;color:#192f38;font:15px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}header{background:#122d36;color:white;padding:19px 6%;display:flex;align-items:center;gap:14px}header b{font-size:21px;letter-spacing:-.7px}i{display:inline-block;background:repeating-linear-gradient(90deg,#adf075 0 7px,transparent 7px 10px);width:28px;height:24px;transform:skew(-18deg)}header span{margin-left:auto;color:#c2d5da;font-size:13px}main{max-width:1260px;margin:auto;padding:36px 5%}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-1.6px;margin:0 0 24px}h2{font-size:19px;margin:0 0 16px}section{display:grid;grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);gap:22px;align-items:start}article{background:white;border:1px solid #dce3e4;border-radius:17px;padding:24px;margin-bottom:18px}button,a,textarea{font:inherit;border-radius:9px}button,a{cursor:pointer;background:#184e4b;color:white;padding:11px 16px;border:0;text-decoration:none;font-weight:550;display:inline-block}button:hover,a:hover{filter:brightness(.91)}button:disabled{opacity:.55}textarea{width:100%;height:140px;padding:14px;resize:vertical;border:1px solid #bdcbce;background:#fafcfc;color:inherit}textarea:focus{outline:2px solid teal}form button{width:100%;margin-top:14px}small,summary{color:#567079}summary{cursor:pointer;padding:10px 0}p,pre{white-space:pre-wrap;overflow-wrap:anywhere}pre{font:13px/1.55 monospace;background:#eff4f4;padding:12px;max-height:360px;overflow:auto}#past button,.light{background:#eef3f3;color:#224849;font-size:13px;margin:4px 4px 4px 0}#past button{text-align:left;width:100%;padding:12px}#past button span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}mark{display:inline-block;background:#def4cd;color:#234e27;padding:5px 10px;border-radius:6px;font-size:13px}aside{background:#f1f6f5;padding:16px;border-radius:12px;margin:16px 0}#out{min-height:320px}#out a{margin-top:20px;font-size:14px}details{border-top:1px solid #dde5e6}#msg{color:#914922} @media(max-width:760px){section{display:flex;flex-direction:column}section>*,article{width:100%}main{padding:22px 4%}article{padding:18px}header span{font-size:11px}}
+</style>
+<header><i></i><b>ПромТех</b><span>Рабочее место мастера</span></header>
+<main><h1>Помощник смены</h1><section><div><article><h2>Новое обращение</h2>
+<form><textarea maxlength="2000" required placeholder="Укажите код оборудования и опишите ситуацию"></textarea>
+<small>Подставить пример</small><br><button class="light" style="width:auto" type="button" id="pump">Насос НМ-205</button><button class="light" style="width:auto" type="button" id="belt">Конвейер КМ-101</button>
+<button>Разобрать обращение →</button></form><div id="msg" role="alert"></div></article>
+<article><h2>История обращений</h2><div id="past"></div></article></div>
+<article id="out" aria-live="polite"><h2>Итог обращения</h2><aside>Здесь появятся данные из реестра, найденные документы и ответ помощника.</aside><small>Для создания заявки потребуется ваше подтверждение.</small></article></section></main>
+<script>
+const $=s=>document.querySelector(s), out=$('#out'),field=$('textarea')
+function add(parent,tag,text){let el=document.createElement(tag);el.textContent=text||'';parent.append(el);return el}
+$('#pump').onclick=()=>field.value='Насос НМ-205 снова шумит. Проверь историю, статус и срок по регламенту, оформи заявку на осмотр.'
+$('#belt').onclick=()=>field.value='Конвейер КМ-101 сильно шумит и вибрирует. Проверь статус и оформи заявку на обслуживание.'
+function show(r){
+out.replaceChildren();add(out,'mark',r.state);add(out,'p',r.task)
+if(r.equipment){let a=add(out,'aside');add(a,'b',r.equipment.code+' · '+r.equipment.status);add(a,'div',r.equipment.name)}
+add(out,'h2','Результат');add(out,'p',r.answer)
+if(r.state==='Ждёт решения'){let a=add(out,'aside');add(a,'b','Заявка на осмотр · '+r.equipment.code);add(a,'p',r.draft)
+for(let yes of [true,false]){let b=add(a,'button',yes?'Подтвердить':'Отменить');if(!yes)b.className='light';b.onclick=()=>send({id:r.id,confirm:yes})}}
+if(r.docs.length)add(out,'h2','Найденные документы')
+for(let d of r.docs){let row=add(out,'details');add(row,'summary',d.source+' · '+d.section);add(row,'p',d.text)}
+let trace=add(out,'details');add(trace,'summary','Ход проверки · '+r.trace.length);add(trace,'pre',JSON.stringify(r.trace,null,2))
+add(out,'a','Скачать пакет ZIP ↓').href='/zip/'+r.id
+}
+async function refresh(){let list=await (await fetch('/history')).json(),p=$('#past');p.replaceChildren();if(!list.length)add(p,'small','Обращений пока нет')
+for(let r of list){let b=add(p,'button');add(b,'small',r.date.replace('T',' ')+' · '+r.state);add(b,'span',r.task);b.onclick=()=>show(r)}}
+async function send(data){
+document.querySelectorAll('button').forEach(b=>b.disabled=true);$('#msg').textContent='';out.textContent=data.id?'Сохраняю решение…':'Проверяю данные и собираю ответ…'
+try{let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});if(!res.ok)throw Error();show(await res.json());await refresh()}
+catch{out.textContent='Не удалось получить ответ. Обновите историю перед повтором.'}
+finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}}
+$('form').onsubmit=e=>{e.preventDefault();if(field.value.trim())send({task:field.value})};refresh()
+</script></html>

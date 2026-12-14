@@ -1,0 +1,6 @@
+.course
+.env
+.venv/
+__pycache__/
+runs/
+tickets/
